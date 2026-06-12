@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Booky - 나만의 스마트한 독서 기록 서재</title>
+  <meta name="description" content="읽은 책을 기록하고, 독서 진행률을 확인하며, 기억에 남는 문구와 감상을 세련되게 정리하는 나만의 독서 습관 관리 서비스">
+  
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Google Fonts: Outfit & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+  
+  <!-- Chart.js for statistics -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  
+  <!-- Core Stylesheet -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- Loading Overlay -->
+  <div id="loading-spinner" class="loading-overlay hidden">
+    <div class="spinner"></div>
+    <p id="loading-text">데이터를 불러오는 중입니다...</p>
+  </div>
+
+  <!-- Notification Toast -->
+  <div id="toast-message" class="toast hidden">
+    <i class="toast-icon fas fa-info-circle"></i>
+    <span id="toast-text">안내 메시지</span>
+  </div>
+
+  <!-- ================= AUTH SCREEN ================= -->
+  <main id="auth-screen" class="auth-container">
+    <div class="auth-card glass-panel">
+      <div class="auth-header">
+        <div class="brand-logo">
+          <i class="fas fa-book-open brand-icon"></i>
+          <h1>Booky</h1>
+        </div>
+        <p id="auth-subtitle">나만의 독서 습관 메이트</p>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="auth-form">
+        <div class="form-group">
+          <label for="login-email"><i class="fas fa-envelope"></i> 이메일 주소</label>
+          <input type="email" id="login-email" required placeholder="example@email.com">
+        </div>
+        <div class="form-group">
+          <label for="login-password"><i class="fas fa-lock"></i> 비밀번호</label>
+          <input type="password" id="login-password" required placeholder="비밀번호를 입력하세요">
+        </div>
+        <div class="form-options">
+          <label class="checkbox-container">
+            <input type="checkbox" id="login-remember">
+            <span class="checkmark"></span>
+            로그인 유지
+          </label>
+        </div>
+        <button type="submit" id="btn-login-submit" class="btn btn-primary btn-block">로그인</button>
+        <p class="auth-toggle">아직 회원이 아니신가요? <a href="#" id="link-show-signup">회원가입</a></p>
+      </form>
+
+      <!-- Signup Form -->
+      <form id="signup-form" class="auth-form hidden">
+        <div class="form-group">
+          <label for="signup-email"><i class="fas fa-envelope"></i> 이메일 주소</label>
+          <div class="input-with-action">
+            <input type="email" id="signup-email" required placeholder="example@email.com">
+            <button type="button" id="btn-check-email" class="btn btn-secondary btn-sm">중복 확인</button>
+          </div>
+          <span id="email-check-msg" class="validation-msg"></span>
+        </div>
+        <div class="form-group">
+          <label for="signup-nickname"><i class="fas fa-user"></i> 닉네임</label>
+          <input type="text" id="signup-nickname" required placeholder="멋진 닉네임을 지어보세요">
+        </div>
+        <div class="form-group">
+          <label for="signup-password"><i class="fas fa-lock"></i> 비밀번호</label>
+          <input type="password" id="signup-password" required placeholder="6자 이상 비밀번호">
+        </div>
+        <div class="form-group">
+          <label for="signup-password-confirm"><i class="fas fa-shield-alt"></i> 비밀번호 확인</label>
+          <input type="password" id="signup-password-confirm" required placeholder="비밀번호를 한번 더 입력하세요">
+        </div>
+        <button type="submit" id="btn-signup-submit" class="btn btn-primary btn-block">가입하기</button>
+        <p class="auth-toggle">이미 계정이 있으신가요? <a href="#" id="link-show-login">로그인</a></p>
+      </form>
+    </div>
+  </main>
+
+  <!-- ================= APP WRAPPER (POST-LOGIN) ================= -->
+  <div id="app-wrapper" class="app-layout hidden">
+    
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar glass-panel">
+      <div class="sidebar-brand">
+        <i class="fas fa-book-open brand-icon animate-pulse"></i>
+        <h2>Booky</h2>
+      </div>
+
+      <nav class="sidebar-nav">
+        <ul>
+          <li>
+            <a href="#" class="nav-item active" data-tab="dashboard" id="nav-dashboard">
+              <i class="fas fa-th-large"></i> <span>대시보드</span>
+            </a>
+          </li>
+          <li>
+            <a href="#" class="nav-item" data-tab="search" id="nav-search">
+              <i class="fas fa-search"></i> <span>책 검색</span>
+            </a>
+          </li>
+          <li>
+            <a href="#" class="nav-item" data-tab="library" id="nav-library">
+              <i class="fas fa-book"></i> <span>내 서재</span>
+            </a>
+          </li>
+          <li>
+            <a href="#" class="nav-item" data-tab="thoughts" id="nav-thoughts">
+              <i class="fas fa-feather-alt"></i> <span>독서 노트</span>
+            </a>
+          </li>
+          <li>
+            <a href="#" class="nav-item" data-tab="stats" id="nav-stats">
+              <i class="fas fa-chart-pie"></i> <span>독서 통계</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+
+      <div class="sidebar-profile">
+        <div class="user-avatar">
+          <i class="fas fa-user-circle"></i>
+        </div>
+        <div class="user-info">
+          <span id="user-nickname" class="nickname">유저 닉네임</span>
+          <span id="user-email" class="email">user@email.com</span>
+        </div>
+        <button id="btn-logout" title="로그아웃" class="btn-icon">
+          <i class="fas fa-sign-out-alt"></i>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="content-container">
+      
+      <!-- ================= SCREEN: DASHBOARD ================= -->
+      <section id="tab-dashboard" class="tab-panel active">
+        <header class="tab-header">
+          <div>
+            <h1 class="welcome-text">안녕하세요, <span id="dashboard-user-name" class="highlight">책벌레</span>님!</h1>
+            <p class="subtitle">오늘도 책 한 장과 함께 마음을 채워보세요.</p>
+          </div>
+          <div class="date-badge">
+            <i class="far fa-calendar-alt"></i>
+            <span id="current-date-string">2026. 06. 12</span>
+          </div>
+        </header>
+
+        <!-- Dynamic Wise Saying Banner -->
+        <div class="wise-quote-banner glass-panel">
+          <div class="quote-content">
+            <i class="fas fa-quote-left quote-decor"></i>
+            <p id="dashboard-wise-quote">"책 읽는 습관을 기르는 것은 인생의 모든 슬픔으로부터 지킬 피난처를 만드는 것이다."</p>
+            <span id="dashboard-wise-author">- 서머싯 몸</span>
+          </div>
+        </div>
+
+        <!-- Quick Stats Overview -->
+        <div class="stats-overview-grid">
+          <div class="stat-card glass-panel animate-up">
+            <div class="stat-icon bg-violet">
+              <i class="fas fa-bookmark"></i>
+            </div>
+            <div class="stat-details">
+              <h3>전체 책</h3>
+              <p id="stat-total-books">0</p>
+            </div>
+          </div>
+          <div class="stat-card glass-panel animate-up" style="animation-delay: 0.1s;">
+            <div class="stat-icon bg-cyan">
+              <i class="fas fa-hourglass-half"></i>
+            </div>
+            <div class="stat-details">
+              <h3>읽는 중</h3>
+              <p id="stat-reading-books">0</p>
+            </div>
+          </div>
+          <div class="stat-card glass-panel animate-up" style="animation-delay: 0.2s;">
+            <div class="stat-icon bg-emerald">
+              <i class="fas fa-check-double"></i>
+            </div>
+            <div class="stat-details">
+              <h3>완독</h3>
+              <p id="stat-read-books">0</p>
+            </div>
+          </div>
+          <div class="stat-card glass-panel animate-up" style="animation-delay: 0.3s;">
+            <div class="stat-icon bg-gold">
+              <i class="fas fa-pen-fancy"></i>
+            </div>
+            <div class="stat-details">
+              <h3>기록한 문장</h3>
+              <p id="stat-records-count">0</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="dashboard-details-grid">
+          <!-- Currently Reading Section -->
+          <div class="currently-reading-section glass-panel">
+            <div class="panel-header">
+              <h2><i class="fas fa-book-open"></i> 최근 읽는 중인 책</h2>
+              <button class="btn btn-link nav-trigger" data-tab="library">전체보기 <i class="fas fa-chevron-right"></i></button>
+            </div>
+            <div id="dashboard-reading-list" class="reading-slider-list">
+              <!-- Dynamically populated card items -->
+              <div class="empty-state">
+                <i class="fas fa-book-reader"></i>
+                <p>현재 읽고 있는 책이 없습니다.</p>
+                <button class="btn btn-primary btn-sm nav-trigger" data-tab="search">새로운 책 검색하기</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Highlight Quotes Timeline Preview -->
+          <div class="recent-quotes-panel glass-panel">
+            <div class="panel-header">
+              <h2><i class="fas fa-quote-right"></i> 마음에 남은 구절</h2>
+              <button class="btn btn-link nav-trigger" data-tab="thoughts">기록관리 <i class="fas fa-chevron-right"></i></button>
+            </div>
+            <div id="dashboard-quotes-container" class="quotes-slider">
+              <!-- Dynamically populated quotes card -->
+              <div class="empty-state">
+                <i class="fas fa-comment-dots"></i>
+                <p>저장된 독서 감상이나 기록 구절이 없습니다.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SCREEN: SEARCH ================= -->
+      <section id="tab-search" class="tab-panel">
+        <header class="tab-header">
+          <div>
+            <h1>책 검색</h1>
+            <p class="subtitle">새로 읽기 시작한 책을 검색하여 서재에 등록해보세요.</p>
+          </div>
+        </header>
+
+        <!-- Search Bar Wrapper -->
+        <div class="search-bar-wrapper glass-panel">
+          <form id="book-search-form" class="search-form">
+            <div class="search-input-container">
+              <i class="fas fa-search search-input-icon"></i>
+              <input type="text" id="search-input" placeholder="책 제목, 저자명, 또는 출판사명을 입력하세요..." required>
+            </div>
+            <button type="submit" id="btn-search-submit" class="btn btn-primary btn-lg">
+              <i class="fas fa-search"></i> 검색
+            </button>
+          </form>
+        </div>
+
+        <div class="search-action-bar animate-up" style="display: flex; justify-content: center; margin-top: -15px; margin-bottom: 25px;">
+          <button class="btn btn-secondary btn-sm" id="btn-open-direct-modal">
+            <i class="fas fa-plus-circle"></i> 원하는 책이 없나요? 직접 도서 등록하기
+          </button>
+        </div>
+
+        <!-- Search Results Grid -->
+        <div id="search-results-container" class="results-grid">
+          <div class="search-welcome">
+            <i class="fas fa-search-plus"></i>
+            <p>검색어를 입력하고 검색 버튼을 눌러주세요.</p>
+            <span>Google Books API 및 카카오 북 API 정보를 실시간 검색합니다.</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SCREEN: LIBRARY ================= -->
+      <section id="tab-library" class="tab-panel">
+        <header class="tab-header">
+          <div>
+            <h1>내 서재</h1>
+            <p class="subtitle">등록한 책들의 목록을 보고 독서 진행 단계를 업데이트하세요.</p>
+          </div>
+          
+          <!-- Library Filters -->
+          <div class="library-filters">
+            <button class="filter-btn active" data-filter="all" id="filter-all">전체</button>
+            <button class="filter-btn" data-filter="reading" id="filter-reading"><i class="fas fa-spinner animate-spin"></i> 읽는 중</button>
+            <button class="filter-btn" data-filter="read" id="filter-read"><i class="fas fa-check-circle"></i> 완독</button>
+          </div>
+        </header>
+
+        <!-- Book Grid -->
+        <div id="library-books-grid" class="books-grid">
+          <!-- Dynamically populated books -->
+          <div class="empty-state">
+            <i class="fas fa-box-open"></i>
+            <p>서재에 등록된 책이 없습니다.</p>
+            <button class="btn btn-primary nav-trigger" data-tab="search">책 등록하러 가기</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SCREEN: THOUGHTS (NOTES) ================= -->
+      <section id="tab-thoughts" class="tab-panel">
+        <header class="tab-header">
+          <div>
+            <h1>독서 노트</h1>
+            <p class="subtitle">독서 중 인상적인 문장과 머릿속 감상들을 한곳에 수집하세요.</p>
+          </div>
+        </header>
+
+        <div class="thoughts-grid">
+          <!-- Note Form -->
+          <aside class="note-editor-panel glass-panel">
+            <h2><i class="fas fa-edit"></i> 새 기록 작성</h2>
+            <form id="record-form" class="note-form">
+              <div class="form-group">
+                <label for="record-book-select">도서 선택</label>
+                <select id="record-book-select" required>
+                  <option value="" disabled selected>기록할 책을 고르세요</option>
+                  <!-- Dynamically populated reading books -->
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="record-page">페이지 번호</label>
+                <input type="number" id="record-page" min="0" placeholder="기록한 쪽수를 입력하세요 (선택)">
+              </div>
+
+              <div class="form-group">
+                <label for="record-sentence">인상 깊은 문장 (구절)</label>
+                <textarea id="record-sentence" rows="3" placeholder="책 속 간직하고 싶은 문장을 입력해보세요 (선택)"></textarea>
+              </div>
+
+              <div class="form-group">
+                <label for="record-content">나의 생각과 감상 (필수)</label>
+                <textarea id="record-content" rows="5" required placeholder="이 문장이나 챕터에 대한 본인의 생각, 해설, 감상을 자유롭게 남겨주세요."></textarea>
+              </div>
+
+              <button type="submit" id="btn-record-save" class="btn btn-primary btn-block">
+                <i class="fas fa-save"></i> 기록 저장하기
+              </button>
+            </form>
+          </aside>
+
+          <!-- Timeline of Notes -->
+          <main class="timeline-container">
+            <h2><i class="fas fa-history"></i> 독서 기록 피드</h2>
+            <div id="timeline-list" class="timeline-feed">
+              <!-- Dynamically populated cards -->
+              <div class="empty-state">
+                <i class="fas fa-quote-left"></i>
+                <p>아직 남겨진 독서 기록이 없습니다.</p>
+                <span>왼쪽 편집기에서 첫 독서 기록을 작성해보세요!</span>
+              </div>
+            </div>
+          </main>
+        </div>
+      </section>
+
+      <!-- ================= SCREEN: STATS ================= -->
+      <section id="tab-stats" class="tab-panel">
+        <header class="tab-header">
+          <div>
+            <h1>독서 통계</h1>
+            <p class="subtitle">나의 독서 취향과 지난 시간 동안의 기록들을 인포그래픽으로 분석합니다.</p>
+          </div>
+        </header>
+
+        <!-- Stats Grid cards -->
+        <div class="stats-cards-row">
+          <div class="stat-badge-card glass-panel">
+            <span class="badge-title">누적 읽은 페이지 수</span>
+            <span id="stats-total-pages" class="badge-value">0</span>
+            <span class="badge-unit">pages</span>
+          </div>
+          <div class="stat-badge-card glass-panel">
+            <span class="badge-title">평균 완독 별점</span>
+            <span id="stats-avg-rating" class="badge-value">0.0</span>
+            <span class="badge-unit">
+              <i class="fas fa-star" style="color: var(--gold);"></i>
+            </span>
+          </div>
+          <div class="stat-badge-card glass-panel">
+            <span class="badge-title">작성된 감상문 수</span>
+            <span id="stats-records-count" class="badge-value">0</span>
+            <span class="badge-unit">개</span>
+          </div>
+        </div>
+
+        <div class="charts-layout-grid">
+          <!-- Chart 1: Monthly Reading Count -->
+          <div class="chart-card glass-panel">
+            <h3><i class="fas fa-chart-bar"></i> 월별 완독 도서 통계 (2026년)</h3>
+            <div class="chart-canvas-container">
+              <canvas id="chart-monthly-books"></canvas>
+            </div>
+          </div>
+
+          <!-- Chart 2: Book Status Ratio -->
+          <div class="chart-card glass-panel">
+            <h3><i class="fas fa-chart-pie"></i> 내 서재 도서 상태 비율</h3>
+            <div class="chart-canvas-container">
+              <canvas id="chart-status-ratio"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ================= MODALS ================= -->
+  
+  <!-- Add to Library Modal -->
+  <div id="add-book-modal" class="modal-overlay hidden">
+    <div class="modal-card glass-panel animate-scale">
+      <div class="modal-header">
+        <h2>내 서재에 책 추가</h2>
+        <button class="modal-close btn-icon" id="btn-close-add-modal"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-book-preview">
+          <img id="modal-book-cover" src="" alt="Book Cover">
+          <div class="modal-book-info">
+            <h3 id="modal-book-title">책 제목</h3>
+            <p id="modal-book-author">저자명</p>
+            <p id="modal-book-publisher">출판사</p>
+          </div>
+        </div>
+
+        <form id="add-book-confirm-form">
+          <div class="form-group">
+            <label for="add-book-status">독서 상태</label>
+            <select id="add-book-status" required>
+              <option value="reading" selected>읽는 중</option>
+              <option value="read">완독</option>
+            </select>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="add-book-total-pages">전체 페이지 수</label>
+              <input type="number" id="add-book-total-pages" min="1" required placeholder="예: 320">
+            </div>
+            <div class="form-group" id="add-current-page-group">
+              <label for="add-book-current-page">현재 읽은 페이지</label>
+              <input type="number" id="add-book-current-page" min="0" value="0">
+            </div>
+          </div>
+
+          <div class="form-group hidden" id="add-rating-group">
+            <label>책 평가 (별점)</label>
+            <div class="star-rating" id="add-book-rating-selector">
+              <i class="far fa-star" data-rating="1"></i>
+              <i class="far fa-star" data-rating="2"></i>
+              <i class="far fa-star" data-rating="3"></i>
+              <i class="far fa-star" data-rating="4"></i>
+              <i class="far fa-star" data-rating="5"></i>
+            </div>
+          </div>
+
+          <button type="submit" id="btn-add-book-confirm" class="btn btn-primary btn-block btn-lg">서재에 추가하기</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Progress Update Modal -->
+  <div id="progress-modal" class="modal-overlay hidden">
+    <div class="modal-card glass-panel animate-scale">
+      <div class="modal-header">
+        <h2>독서 진도 업데이트</h2>
+        <button class="modal-close btn-icon" id="btn-close-progress-modal"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="progress-details">
+          <h3 id="progress-book-title">책 제목</h3>
+          <p class="subtitle">읽은 곳까지의 페이지를 입력하세요.</p>
+        </div>
+
+        <form id="progress-update-form">
+          <input type="hidden" id="progress-book-id">
+          
+          <div class="progress-ratio-viewer">
+            <span id="progress-modal-current">0</span> / <span id="progress-modal-total">300</span> 페이지
+          </div>
+          
+          <div class="form-group">
+            <label for="progress-page-input">현재 페이지</label>
+            <input type="number" id="progress-page-input" min="0" required placeholder="현재 읽은 쪽수 입력">
+            <span id="progress-modal-error" class="validation-msg text-error"></span>
+          </div>
+
+          <button type="submit" id="btn-progress-submit" class="btn btn-primary btn-block btn-lg">저장하기</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Direct Book Registration Modal -->
+  <div id="direct-book-modal" class="modal-overlay hidden">
+    <div class="modal-card glass-panel animate-scale">
+      <div class="modal-header">
+        <h2>직접 도서 정보 작성하기</h2>
+        <button class="modal-close btn-icon" id="btn-close-direct-modal"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body">
+        <form id="direct-book-form">
+          <div class="form-group">
+            <label for="direct-title"><i class="fas fa-book"></i> 책 제목 (필수)</label>
+            <input type="text" id="direct-title" required placeholder="책 제목을 입력하세요">
+          </div>
+
+          <div class="form-group">
+            <label for="direct-author"><i class="fas fa-user"></i> 저자명 (필수)</label>
+            <input type="text" id="direct-author" required placeholder="저자명을 입력하세요">
+          </div>
+
+          <div class="form-group">
+            <label for="direct-publisher"><i class="fas fa-building"></i> 출판사 (선택)</label>
+            <input type="text" id="direct-publisher" placeholder="출판사를 입력하세요">
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="direct-status">독서 상태</label>
+              <select id="direct-status" required>
+                <option value="reading" selected>읽는 중</option>
+                <option value="read">완독</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="direct-total-pages">전체 페이지 수</label>
+              <input type="number" id="direct-total-pages" min="1" required placeholder="예: 300">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group" id="direct-current-page-group">
+              <label for="direct-current-page">현재 읽은 페이지</label>
+              <input type="number" id="direct-current-page" min="0" value="0">
+            </div>
+            <div class="form-group hidden" id="direct-rating-group">
+              <label>책 평가 (별점)</label>
+              <div class="star-rating" id="direct-book-rating-selector">
+                <i class="far fa-star" data-rating="1"></i>
+                <i class="far fa-star" data-rating="2"></i>
+                <i class="far fa-star" data-rating="3"></i>
+                <i class="far fa-star" data-rating="4"></i>
+                <i class="far fa-star" data-rating="5"></i>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="direct-cover-type"><i class="fas fa-image"></i> 표지 이미지 옵션</label>
+            <select id="direct-cover-type" required>
+              <option value="auto" selected>✨ 어울리는 그라데이션 표지 자동 생성</option>
+              <option value="url">🔗 이미지 인터넷 주소(URL) 직접 입력</option>
+            </select>
+          </div>
+
+          <div class="form-group hidden" id="direct-cover-url-group">
+            <label for="direct-cover-url">표지 이미지 URL</label>
+            <input type="url" id="direct-cover-url" placeholder="https://example.com/cover.jpg">
+            <span class="subtitle" style="font-size: 0.75rem; margin-top: 2px; color: var(--text-muted);">웹상의 이미지 마우스 우클릭 -> '이미지 주소 복사' 후 붙여넣으세요.</span>
+          </div>
+
+          <button type="submit" id="btn-direct-book-confirm" class="btn btn-primary btn-block btn-lg" style="margin-top: 15px;">서재에 추가하기</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Scripts -->
+  <script src="api.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
